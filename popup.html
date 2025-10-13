@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Smart Break Reminder</title>
+  <style>
+    body{font-family:system-ui;padding:12px;width:300px}
+    .row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}
+    input,select{width:130px}
+    button{padding:6px 10px;border:0;border-radius:8px;cursor:pointer}
+    #save{background:#1a73e8;color:#fff}
+    #test{background:#eee}
+    .muted{font-size:12px;opacity:.7}
+  </style>
+</head>
+<body>
+  <h3>Smart Break Reminder</h3>
+  <div class="row"><label>Minutes between</label><input id="minutesBetween" type="number" min="1" max="120"></div>
+  <div class="row"><label>Stretch seconds</label><input id="stretchSeconds" type="number" min="5" max="90"></div>
+  <div class="row"><label>Theme</label>
+    <select id="theme"><option>calm</option><option>nature</option><option>sunset</option></select></div>
+  <div class="row"><label>Enable</label><input id="enabled" type="checkbox"></div>
+  <div class="row"><label>Pause when idle</label><input id="pauseIdle" type="checkbox"></div>
+  <div class="row" style="justify-content:flex-end;gap:8px">
+    <button id="test">Test overlay</button><button id="save">Save</button>
+  </div>
+  <p class="muted">Using Hugging Face AI model built-in (see background.js).</p>
+  <!-- Add this row near your other settings -->
+  <div class="row"><label>HF API Key</label><input id="apiKey" type="password" placeholder="hf_..." /></div>
+  <script src="popup.js"></script>
+</body>
+</html>
