@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Smart Break Reminder (Offline)",
+  "version": "2.0.0",
+  "description": "Reliable, fully offline break reminders with overlay UI and diagnostics.",
+  "permissions": ["alarms", "storage", "idle", "activeTab", "scripting", "tabs"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Smart Break Reminder",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["Styles.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    { "resources": ["Styles.css"], "matches": ["<all_urls>"] }
+  ]
+}

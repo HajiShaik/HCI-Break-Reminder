@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8"/>
+    <title>Smart Break Reminder</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <link rel="stylesheet" href="Styles.css"/>
+  </head>
+  <body class="popup">
+    <h1>Smart Break Reminder (Offline)</h1>
+
+    <div class="grid">
+      <label>Minutes Between
+        <input id="minutes" type="number" min="1" step="1" value="25"/>
+      </label>
+
+      <label>Stretch Seconds
+        <input id="stretch" type="number" min="5" step="5" value="20"/>
+      </label>
+    </div>
+
+    <label class="row">
+      <input id="enabled" type="checkbox" checked/>
+      <span>Enabled</span>
+    </label>
+
+    <label class="row">
+      <input id="pauseIdle" type="checkbox" checked/>
+      <span>Pause when idle</span>
+    </label>
+
+    <div class="buttons">
+      <button id="save">Save</button>
+      <button id="testLocal" class="ghost">Test now</button>
+    </div>
+
+    <div id="diagBox" class="diag"></div>
+    <p class="hint">No internet required. Works on any normal https page.</p>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>
