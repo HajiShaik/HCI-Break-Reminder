@@ -1,48 +1,93 @@
 // background.js — MV3 service worker (OFFLINE ONLY)
 // Local generator + diagnostics + safe messaging + restricted-tab detection + countdown-aware fallback.
 
+/**
+ * Alarm name used by chrome.alarms
+ * Keep this stable; changing it would orphan existing alarms until onInstalled.
+ */
 const ALARM = "sbrAlarm";
+
+/**
+ * These are merged with any stored settings in chrome.storage.local under key "sbr".
+ * Default settings for the extension.
+ * These are merged with any stored settings in chrome.storage.local under key "sbr".
+ */
 const DEFAULTS = {
-  minutesBetween: 25,
-  enabled: true,
-  pauseIdle: true,
-  stretchSeconds: 20
+  minutesBetween: 25, // frequency of reminders (minutes)
+  enabled: true,      // master on/off toggle
+  pauseIdle: true,    // pause when user is idle (via chrome.idle)
+  stretchSeconds: 20  // seconds shown on the countdown overlay
 };
 
+/**
+ * Simple in-memory diagnostic snapshot.
+ * A copy is mirrored into chrome.storage.local as { diag: ... } for the popup/options UI.
+ */
 const DIAG = { lastError: null, lastOk: null, lastMsg: null };
 
+/**
+ * URLs where content scripts can’t run or we shouldn’t inject overlays.
+ * - Built-in browser pages (chrome://, edge://, etc.)
+ * - Chrome Web Store
+ * - Other extensions (chrome-extension://)
+ */
 const RESTRICTED_SCHEMES = /^(chrome:\/\/|edge:\/\/|about:|brave:\/\/|vivaldi:\/\/)/i;
 const RESTRICTED_HOSTS = [/^https?:\/\/chromewebstore\.google\.com/i];
 
+/**
+ * Returns true if the given tab is a restricted page for injection.
+ * @param {chrome.tabs.Tab} tab
+ */
 function isRestrictedTab(tab) {
   const url = tab?.url || "";
-  if (!url) return true;
+  if (!url) return true; // no URL means nothing to inject into
   if (RESTRICTED_SCHEMES.test(url)) return true;
   if (RESTRICTED_HOSTS.some(rx => rx.test(url))) return true;
   if (url.startsWith("chrome-extension://")) return true;
   return false;
 }
 
+/**
+ * Loads user settings from storage and overlays defaults for any missing fields.
+ * @returns {Promise<typeof DEFAULTS>}
+ */
 async function getSettings() {
   const { sbr = {} } = await chrome.storage.local.get(["sbr"]);
   return { ...DEFAULTS, ...sbr };
 }
 
+/**
+ * Clears and recreates the repeating alarm according to current settings.
+ * Also updates DIAG with a friendly status string for the UI.
+ */
 async function reschedule() {
   const s = await getSettings();
   await chrome.alarms.clear(ALARM);
+
+  // If disabled, just record a diagnostic line and exit.
   if (!s.enabled) {
     await chrome.storage.local.set({ diag: { ...DIAG, lastOk: "disabled" } });
     return;
   }
+
+  // Validate/normalize the period; enforce a minimum of 1 minute to avoid spam.
   const periodInMinutes = Math.max(1, Number(s.minutesBetween) || 25);
+
   await chrome.alarms.create(ALARM, { periodInMinutes });
   await chrome.storage.local.set({ diag: { ...DIAG, lastOk: `alarm@${periodInMinutes}m` } });
 }
 
+/**
+ * Pure local generator (no network) that builds a compact, varied reminder string
+ * and an appropriate leading icon. Message is capped at 160 chars for brevity.
+ * @param {number} stretchSeconds
+ * @returns {{ message: string, icon: string }}
+ */
 function generateLocalReminder(stretchSeconds) {
   const h = new Date().getHours();
   const tod = h < 11 ? "morning" : h < 16 ? "afternoon" : h < 20 ? "evening" : "late";
+
+  // Small pool of micro-actions; safe to expand later.
   const snippets = [
     { text: `Stand and unlock hips; ${stretchSeconds}s hip flexor stretch.`, icon: "🦵" },
     { text: `Rest eyes 20s at 20ft; ${stretchSeconds}s shoulder rolls.`, icon: "👀" },
@@ -60,12 +105,20 @@ function generateLocalReminder(stretchSeconds) {
     `Thirty-second refresh: `,
     `Give your body a minute: `
   ];
+
   const s = starters[Math.floor(Math.random() * starters.length)];
   const pick = snippets[Math.floor(Math.random() * snippets.length)];
   const msg = `${s}${pick.text}`.trim();
   return { message: msg.length > 160 ? msg.slice(0, 160) : msg, icon: pick.icon };
 }
 
+/**
+ * Safe sendMessage wrapper with a short timeout, so we don’t hang if no content script is present.
+ * @param {number} tabId
+ * @param {any} payload
+ * @param {number} timeoutMs
+ * @returns {Promise<boolean>} true if message delivered (no exception within timeout)
+ */
 async function sendMessageSafe(tabId, payload, timeoutMs = 300) {
   try {
     const p = chrome.tabs.sendMessage(tabId, payload);
@@ -73,14 +126,27 @@ async function sendMessageSafe(tabId, payload, timeoutMs = 300) {
     await Promise.race([p, t]);
     return true;
   } catch {
-    return false;
+    return false; // timeout or runtime error -> let caller fall back to injection
   }
 }
 
+/**
+ * Attempts to show the overlay on the active tab:
+ *  1) Tries messaging a ready content script (fast path).
+ *  2) If that fails, injects a self-contained fallback (with countdown) via chrome.scripting.
+ * Also records a status path ("content-script" | "fallback-injection" | "restricted" | "blocked").
+ *
+ * @param {string} message
+ * @param {number} seconds
+ * @param {string} icon
+ * @returns {Promise<"content-script"|"fallback-injection"|"restricted"|"blocked">}
+ */
 async function showOverlayOnActiveTab(message, seconds, icon) {
+  // Get currently active tab in the current window
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab || !tab.id) throw new Error("No active tab to show overlay");
 
+  // We can’t inject into browser-internal or restricted pages
   if (isRestrictedTab(tab)) {
     const msg = `Active tab is restricted (${tab.url}). Open a normal https page and try again.`;
     DIAG.lastError = msg;
@@ -88,13 +154,20 @@ async function showOverlayOnActiveTab(message, seconds, icon) {
     return "restricted";
   }
 
+  // Fast path: message the content script if it’s loaded on this page
   const delivered = await sendMessageSafe(tab.id, { type: "SBR_SHOW", message, seconds, icon });
   if (delivered) return "content-script";
 
   // —— FALLBACK with full countdown (fixed order / no TDZ issue) ——
+  // If no content script responded, inject a fully self-contained overlay.
   try {
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },
+      /**
+       * The injected function runs in the page context.
+       * It builds a minimal overlay, CSS inlined, and starts a ring countdown.
+       * NOTE: Everything needed is bundled here—no external CSS/JS required.
+       */
       func: (msg, secs, leadIcon) => {
         // Helpers & state FIRST (so no TDZ on let sbrTimer)
         let sbrTimer = window.__sbrTimer || null;
@@ -103,6 +176,7 @@ async function showOverlayOnActiveTab(message, seconds, icon) {
           if (sbrTimer) { clearInterval(sbrTimer); sbrTimer = null; window.__sbrTimer = null; }
         }
 
+        // Try to choose a relevant emoji if none provided
         function chooseIconFromMessage(m) {
           const t = (m || "").toLowerCase();
           if (t.includes("eyes") || t.includes("focus")) return "👀";
@@ -115,11 +189,12 @@ async function showOverlayOnActiveTab(message, seconds, icon) {
           return "⏱️";
         }
 
+        // Drives the numeric countdown and the circular ring progress
         function startCountdown(rootEl, totalSeconds) {
           stopCountdown();
           const secsEl = rootEl.querySelector("#sbr-seconds");
           const ring = rootEl.querySelector(".sbr-ring-fg");
-          const perimeter = 2 * Math.PI * 21; // r=21
+          const perimeter = 2 * Math.PI * 21; // r=21 for the SVG circle
 
           ring.style.strokeDasharray = `${perimeter}`;
           ring.style.strokeDashoffset = "0";
@@ -132,9 +207,11 @@ async function showOverlayOnActiveTab(message, seconds, icon) {
             if (remaining < 0) remaining = 0;
             secsEl.textContent = String(remaining);
 
+            // Advance the ring based on elapsed percentage
             const pct = 1 - (remaining / totalSeconds);
             ring.style.strokeDashoffset = String(pct * perimeter);
 
+            // When countdown finishes, briefly show a completion bar then remove overlay
             if (remaining <= 0) {
               stopCountdown();
               const prog = rootEl.querySelector("#sbr-progress");
@@ -176,7 +253,7 @@ async function showOverlayOnActiveTab(message, seconds, icon) {
           document.head.appendChild(st);
         }
 
-        // Build / update overlay
+        // Build (or reuse) overlay root
         let root = document.getElementById("sbr-overlay");
         if (root && !document.body.contains(root)) root = null;
         if (!root) {
@@ -209,6 +286,7 @@ async function showOverlayOnActiveTab(message, seconds, icon) {
           `;
           document.body.appendChild(root);
 
+          // Wire up actions
           root.querySelector("#sbr-dismiss").addEventListener("click", () => {
             stopCountdown();
             root.remove();
@@ -219,7 +297,7 @@ async function showOverlayOnActiveTab(message, seconds, icon) {
           });
         }
 
-        // Fill data and start
+        // Fill dynamic content and start the countdown
         root.dataset.seconds = String(secs || 20);
         const text = (msg || "Time for a quick reset.").slice(0, 160);
         root.querySelector("#sbr-text").textContent = text;
@@ -230,6 +308,7 @@ async function showOverlayOnActiveTab(message, seconds, icon) {
     });
     return "fallback-injection";
   } catch {
+    // Injection blocked (e.g., site opted out of scripting); record a helpful diagnostic.
     const msg = `Scripting injection blocked on this page (${tab.url}). Open a normal https page.`;
     DIAG.lastError = msg;
     await chrome.storage.local.set({ diag: { ...DIAG } });
@@ -237,16 +316,30 @@ async function showOverlayOnActiveTab(message, seconds, icon) {
   }
 }
 
+/**
+ * Uses chrome.idle to determine whether to pause reminders.
+ * @param {boolean} pauseIdle
+ * @returns {Promise<boolean>} true if we should proceed (user active or pauseIdle=false)
+ */
 async function isUserActive(pauseIdle) {
   if (!pauseIdle) return true;
   try {
-    const state = await chrome.idle.queryState(60);
+    const state = await chrome.idle.queryState(60); // 60s threshold for idleness
     return state === "active";
   } catch {
+    // Some environments (or missing permission) may throw; fail open to avoid silencing reminders.
     return true;
   }
 }
 
+/**
+ * Main reminder flow:
+ *  - Honor enabled flag
+ *  - Optionally skip if user is idle
+ *  - Generate a local message
+ *  - Show overlay via content script or fallback injection
+ *  - Update diagnostics for UI debug
+ */
 async function triggerReminder() {
   const s = await getSettings();
   if (!s.enabled) return;
@@ -265,15 +358,27 @@ async function triggerReminder() {
   }
 }
 
+/* ---------- Lifecycle & event wiring (MV3 service worker) ---------- */
+
+// Recreate alarms when the extension is installed/updated or the browser starts.
 chrome.runtime.onInstalled.addListener(reschedule);
 chrome.runtime.onStartup.addListener(reschedule);
+
+// Handle our periodic alarm.
 chrome.alarms.onAlarm.addListener(a => { if (a.name === ALARM) triggerReminder(); });
 
+/**
+ * Lightweight runtime message handling for UI components (popup/options) or dev tools.
+ * Supported types:
+ * - SBR_RESCHEDULE: re-create alarm with current settings
+ * - SBR_TRIGGER_LOCAL: fire an immediate local reminder
+ * - SBR_GET_DIAG: request latest diagnostics; responds with SBR_DIAG
+ */
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === "SBR_RESCHEDULE") reschedule();
   if (msg?.type === "SBR_TRIGGER_LOCAL") triggerReminder();
   if (msg?.type === "SBR_GET_DIAG") chrome.storage.local.get(["diag"]).then(v => {
     chrome.runtime.sendMessage({ type: "SBR_DIAG", diag: v.diag || {} });
   });
-  return false;
+  return false; // no async response channel kept open
 });
