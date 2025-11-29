@@ -1,19 +1,27 @@
 {
-    "manifest_version": 3,
-    "name": "Smart Break Reminder",
-    "version": "1.2.1",
-    "description": "Human-centered break nudges with AI messages from Hugging Face and calming backgrounds.",
-    "action": { "default_popup": "popup.html" },
-    "permissions": ["alarms", "tabs", "storage", "idle", "scripting"],
-    "host_permissions": ["<all_urls>"],
-    "background": { "service_worker": "background.js" },
-    "content_scripts": [
-      {
-        "matches": ["<all_urls>"],
-        "js": ["overlay.js"],
-        "css": ["styles.css"],
-        "run_at": "document_idle"
-      }
-    ]
-  }
-  
+  "manifest_version": 3,
+  "name": "Smart Break Reminder (AI)",
+  "version": "2.3.0",
+  "description": "Smart break reminders.",
+  "permissions": ["alarms", "storage", "idle", "activeTab", "scripting", "tabs"],
+  "host_permissions": ["https://router.huggingface.co/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Smart Break Reminder",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["Styles.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    { "resources": ["Styles.css", "overlay.js"], "matches": ["<all_urls>"] }
+  ]
+}

@@ -1,34 +1,199 @@
-/* Overlay look & feel (minimal, accessible) */
+:root {
+  --sbr-bg: #0b1220;
+  --sbr-fg: #eaf0ff;
+  --sbr-muted: #a8b3cf;
+  --sbr-accent: #8fb1ff;
+  --sbr-card: #141a2a;
+  --sbr-ghost: #2a334a;
+  
+  /* Status and Puzzle Colors */
+  --sbr-success: #34d399; /* Green */
+  --sbr-error: #ff708a; /* Red */
+  --sbr-red: #ff708a;
+  --sbr-blue: #8fb1ff;
+  --sbr-green: #34d399;
+  --sbr-yellow: #facc15;
+  --sbr-purple: #bf85ff;
+  --sbr-orange: #ffb86c;
+}
+
+/* Base styles for extension elements only */
+/* THIS PREVENTS STYLES FROM LEAKING TO THE WEBPAGE */
+#sbr-overlay *, .popup * {
+  box-sizing: border-box;
+  font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, sans-serif;
+}
+
+/* Popup */
+.popup {
+  min-width: 340px;
+  max-width: 420px;
+  padding: 14px 16px;
+  background: var(--sbr-bg);
+  color: var(--sbr-fg);
+}
+
+.popup h1 { font-size: 16px; margin: 0 0 10px; color: var(--sbr-fg); }
+
+.popup label { display: block; margin: 8px 0; color: var(--sbr-muted); font-size: 13px; }
+.popup label input[type="number"], .popup label input[type="password"], .popup label select,
+.popup #sbr-puzzle-input, .popup #sbr-puzzle-select {
+  width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--sbr-ghost); background: #0e1629; color: var(--sbr-fg);
+}
+
+.popup .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.popup .row { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; }
+.popup .row span { color: var(--sbr-fg); }
+
+.popup .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.popup button { /* Scoped for popup buttons */
+  padding: 8px 10px; border: none; border-radius: 10px; background: var(--sbr-accent); 
+  color: var(--sbr-bg); 
+  cursor: pointer; font-weight: 600;
+  transition: all .1s;
+}
+.popup button:hover { filter: brightness(1.1); }
+.popup button.ghost { background: var(--sbr-ghost); color: var(--sbr-fg); border: 1px solid var(--sbr-ghost); }
+.popup button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.popup .hint { color: var(--sbr-muted); font-size: 12px; margin: 10px 0 0; }
+
+.popup .diag { margin-top: 10px; padding: 10px; background: #0f1a31; border: 1px solid var(--sbr-ghost); border-radius: 10px; color: var(--sbr-fg); font-size: 12px; }
+.popup .diag strong { color: var(--sbr-accent); } 
+
+/* Overlay */
 #sbr-overlay {
-    position: fixed; inset: 0; display: grid; place-items: center;
-    background: rgba(0,0,0,.28); z-index: 2147483647;
-    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-    animation: sbrFade .18s ease-out;
-  }
-  
-  #sbr-card {
-    width: min(480px, 92vw);
-    background: #fff;
-    border-radius: 18px;
-    padding: 20px 22px;
-    box-shadow: 0 14px 40px rgba(0,0,0,.25);
-    text-align: center;
-  }
-  
-  #sbr-title { margin: 0 0 6px; font-size: 18px; font-weight: 700; }
-  #sbr-msg   { margin: 0 0 12px; opacity: .85; }
-  #sbr-actions { display: flex; gap: 8px; justify-content: center; }
-  .sbr-btn { border: 0; padding: 9px 12px; border-radius: 12px; cursor: pointer; font-weight: 600; }
-  .sbr-primary { background: #1a73e8; color: #fff; }
-  .sbr-secondary { background: #eee; color: #111; }
-  #sbr-count { margin-top: 10px; font-size: 14px; opacity: .85; }
-  
-  #sbr-bg {
-    position: fixed; inset: 0; pointer-events: none; opacity: .25; z-index: -1;
-    background-size: cover; background-position: center;
-    filter: blur(1px) saturate(1.05);
-  }
-  
-  @keyframes sbrFade { from { opacity: 0 } to { opacity: 1 } }
-  
-   
+  position: fixed; inset: 0; display: grid; place-items: center; z-index: 2147483647;
+  background: rgba(4, 8, 20, 0.85);
+  backdrop-filter: blur(2px); 
+  font-family: inherit;
+  font-size: 14px;
+}
+
+#sbr-overlay .sbr-card {
+  width: min(520px, 92vw);
+  background: var(--sbr-card);
+  border: 1px solid var(--sbr-ghost);
+  color: var(--sbr-fg);
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  padding: 16px;
+  font-family: inherit;
+}
+
+#sbr-overlay .sbr-header {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 6px;
+}
+#sbr-overlay .sbr-icon {
+  font-size: 22px; line-height: 1; width: 26px; text-align: center;
+}
+#sbr-overlay .sbr-title { font-size: 18px; font-weight: 700; }
+#sbr-overlay .sbr-badge {
+  margin-left: auto;
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(143, 177, 255, 0.15);
+  color: var(--sbr-accent);
+  border: 1px solid var(--sbr-ghost);
+}
+
+#sbr-overlay .sbr-text { font-size: 15px; line-height: 1.35; margin: 8px 0 12px; }
+
+/* New Tracking Display Style */
+#sbr-overlay .sbr-diag {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--sbr-bg);
+  border: 1px dashed var(--sbr-ghost);
+  font-size: 12px;
+  color: var(--sbr-muted);
+  text-align: center;
+}
+#sbr-overlay .sbr-diag strong { color: var(--sbr-fg); }
+
+/* Puzzle specific styles */
+#sbr-overlay #sbr-puzzle-wrap {
+    border: 1px dashed var(--sbr-ghost);
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--sbr-bg);
+    margin-bottom: 15px; 
+}
+
+/* Color definitions for the color match puzzle */
+#sbr-overlay [data-color="red"] { color: var(--sbr-red) !important; }
+#sbr-overlay [data-color="blue"] { color: var(--sbr-blue) !important; }
+#sbr-overlay [data-color="green"] { color: var(--sbr-green) !important; }
+#sbr-overlay [data-color="yellow"] { color: var(--sbr-yellow) !important; }
+#sbr-overlay [data-color="purple"] { color: var(--sbr-purple) !important; }
+#sbr-overlay [data-color="orange"] { color: var(--sbr-orange) !important; }
+
+/* Countdown block */
+#sbr-overlay .sbr-countdown {
+  display: grid;
+  grid-template-columns: 60px 1fr;
+  align-items: center;
+  gap: 12px;
+  margin-top: 5px; 
+  padding-top: 15px;
+  border-top: 1px solid var(--sbr-ghost);
+}
+#sbr-overlay .sbr-count-ring { position: relative; width: 60px; height: 60px; }
+#sbr-overlay .sbr-seconds { 
+  font-size: 30px; 
+  font-weight: 700; 
+  text-align: center;
+  color: var(--sbr-accent);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* SVG ring */
+#sbr-overlay .sbr-ring { transform: rotate(-90deg); }
+#sbr-overlay .sbr-ring-bg { fill: none; stroke: var(--sbr-ghost); stroke-width: 4px; }
+#sbr-overlay .sbr-ring-fg {
+  fill: none; stroke: var(--sbr-accent); stroke-width: 4px;
+  transition: stroke-dashoffset 0.25s linear;
+}
+
+/* Buttons + progress bar (completion) */
+#sbr-overlay .sbr-actions { display: flex; gap: 8px; margin-top: 5px; }
+#sbr-overlay .sbr-actions button { /* Scoped for overlay buttons */
+  width: 100%;
+  padding: 8px 10px; border: none; border-radius: 10px; background: var(--sbr-accent); 
+  color: var(--sbr-bg); 
+  cursor: pointer; font-weight: 600;
+  transition: all .1s;
+}
+#sbr-overlay .sbr-actions button:hover { filter: brightness(1.1); }
+#sbr-overlay .sbr-actions button.ghost { background: var(--sbr-ghost); color: var(--sbr-fg); border: 1px solid var(--sbr-ghost); }
+#sbr-overlay .sbr-actions button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+
+#sbr-overlay .sbr-progress {
+  height: 4px; 
+  background: var(--sbr-ghost);
+  border-radius: 2px; 
+  grid-column: 1 / span 2;
+  margin-top: 10px; 
+  border: none; 
+}
+#sbr-overlay .sbr-bar { height: 100%; width: 0%; background: var(--sbr-accent); transition: width .2s linear; }
+
+#sbr-overlay label { display: block; margin: 8px 0; color: var(--sbr-muted); font-size: 13px; }
+#sbr-overlay #sbr-puzzle-select {
+  width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--sbr-ghost); background: #0e1629; color: var(--sbr-fg);
+}
+#sbr-overlay #sbr-puzzle-input {
+  padding: 6px;
+  background-color: var(--sbr-card); 
+  color: var(--sbr-fg);
+  border: 1px solid var(--sbr-ghost);
+  border-radius: 4px;
+  text-align: center;
+  margin-left: 10px; 
+  transition: border 0.2s;
+}

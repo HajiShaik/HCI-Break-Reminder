@@ -1,32 +1,72 @@
 <!doctype html>
 <html>
-<head>
-  <meta charset="utf-8">
-  <title>Smart Break Reminder</title>
-  <style>
-    body{font-family:system-ui;padding:12px;width:300px}
-    .row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}
-    input,select{width:130px}
-    button{padding:6px 10px;border:0;border-radius:8px;cursor:pointer}
-    #save{background:#1a73e8;color:#fff}
-    #test{background:#eee}
-    .muted{font-size:12px;opacity:.7}
-  </style>
-</head>
-<body>
-  <h3>Smart Break Reminder</h3>
-  <div class="row"><label>Minutes between</label><input id="minutesBetween" type="number" min="1" max="120"></div>
-  <div class="row"><label>Stretch seconds</label><input id="stretchSeconds" type="number" min="5" max="90"></div>
-  <div class="row"><label>Theme</label>
-    <select id="theme"><option>calm</option><option>nature</option><option>sunset</option></select></div>
-  <div class="row"><label>Enable</label><input id="enabled" type="checkbox"></div>
-  <div class="row"><label>Pause when idle</label><input id="pauseIdle" type="checkbox"></div>
-  <div class="row" style="justify-content:flex-end;gap:8px">
-    <button id="test">Test overlay</button><button id="save">Save</button>
-  </div>
-  <p class="muted">Using Hugging Face AI model built-in (see background.js).</p>
-  <!-- Add this row near your other settings -->
-  <div class="row"><label>HF API Key</label><input id="apiKey" type="password" placeholder="hf_..." /></div>
-  <script src="popup.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8"/>
+    <title>Smart Break Reminder</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <link rel="stylesheet" href="Styles.css"/>
+  </head>
+  <body class="popup">
+    <h1>Smart Break Reminder (AI)</h1>
+    
+    <div id="currentDomain" class="diag" style="margin-bottom:10px;">
+      <strong>Active Site:</strong> <span id="domainName">Loading...</span><br>
+      <strong>Time Spent:</strong> <span id="timeSpent">N/A</span>
+    </div>
+
+    <div class="grid">
+      <label>Minutes Between
+        <input id="minutes" type="number" min="1" step="1" value="25"/>
+      </label>
+
+      <label>Stretch Seconds
+        <input id="stretch" type="number" min="5" step="5" value="20"/>
+      </label>
+    </div>
+
+    <label class="row">
+      <input id="enabled" type="checkbox" checked/>
+      <span>Enabled</span>
+    </label>
+
+    <label class="row">
+      <input id="pauseIdle" type="checkbox" checked/>
+      <span>Pause when idle</span>
+    </label>
+
+    <label>Tone Mode
+      <select id="tone">
+        <option value="calm">Calm 🌿</option>
+        <option value="motivational">Motivational 💪</option>
+        <option value="focused">Focused 🎯</option>
+      </select>
+    </label>
+    
+    <label>Hugging Face API Key
+      <input id="apiKey" type="password" placeholder="hf_************************"/>
+    </label>
+
+    <div class="buttons">
+      <button id="save">Save</button>
+      <button id="testLocal" class="ghost">Test Local</button>
+      <button id="testAI">Test AI</button>
+    </div>
+
+    <div id="lastBox" class="diag" style="margin-top:10px">
+      <div style="font-weight:700; margin-bottom:4px;">Last reminder</div>
+      <div><strong>Origin:</strong> <span id="lastOrigin">—</span></div>
+      <div><strong>Tone:</strong> <span id="lastTone">—</span></div>
+      <div><strong>Time:</strong> <span id="lastTime">—</span></div>
+      <div><strong>HF status:</strong> <span id="lastHF">—</span></div>
+      <div style="margin-top:4px"><strong>HF error:</strong> <span id="lastHFErr">—</span></div>
+      <div style="margin-top:6px"><strong>Text:</strong> <span id="lastText">—</span></div>
+    </div>
+
+    <div id="statusLine" class="diag" style="margin-top:8px; font-style:italic;"></div>
+
+    <div id="diagBox" class="diag"></div>
+    <p class="hint">Your API key is stored locally via chrome.storage and only used to call Hugging Face.</p>
+
+    <script type="module" src="popup.js"></script>
+  </body>
 </html>
